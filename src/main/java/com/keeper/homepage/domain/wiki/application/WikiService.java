@@ -41,6 +41,7 @@ public class WikiService {
       PageRequest pageable) {
     WikiSortType sortType = WikiSortType.from(sort);
     PageRequest sorted = pageable.withSort(sortType.getSort());
+    
     if (searchType == null || search == null || search.isBlank()) {
       return wikiRevisionRepository.findAllCurrent(sorted);
     }
@@ -55,6 +56,10 @@ public class WikiService {
   public WikiDocumentResponse getDocument(long docId) {
     WikiRevision revision = wikiRevisionRepository.findCurrentByDocumentId(docId)
         .orElseThrow(() -> new BusinessException(docId, "docId", WIKI_DOCUMENT_NOT_FOUND));
+    if (revision.isHidden()) {
+      throw new BusinessException(docId, "docId", WIKI_REVISION_HIDDEN);
+    }
+
     return WikiDocumentResponse.from(revision);
   }
 
@@ -102,9 +107,12 @@ public class WikiService {
   @Transactional
   public WikiDocumentIdResponse update(Member member, long docId, WikiDocumentUpdateRequest request) {
     validateDocumentExists(docId);
+
     int baseRevisionNo = request.baseRevisionNo();
     int nextRevisionNo = baseRevisionNo + 1;
+    
     LocalDateTime now = LocalDateTime.now();
+    
     int updatedCount = wikiDocumentRepository.advanceRevision(docId, baseRevisionNo, nextRevisionNo, now);
     if (updatedCount != 1) {
       throw new BusinessException(baseRevisionNo, "baseRevisionNo", WIKI_REVISION_CONFLICT);
@@ -119,6 +127,7 @@ public class WikiService {
         .editSummary(request.editSummary())
         .createdAt(now)
         .build();
+    
     try {
       wikiRevisionRepository.saveAndFlush(revision);
     } catch (DataIntegrityViolationException exception) {
