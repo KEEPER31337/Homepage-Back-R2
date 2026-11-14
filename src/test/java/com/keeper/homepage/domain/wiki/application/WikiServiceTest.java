@@ -211,6 +211,24 @@ class WikiServiceTest {
   }
 
   @Test
+  void getDocumentRejectsHiddenCurrentRevisionAsForbidden() {
+    WikiDocument document = document(7L, 3, LocalDateTime.of(2026, 11, 1, 10, 0, 0),
+        LocalDateTime.of(2026, 11, 7, 21, 30, 12));
+    WikiRevision revision = revision(100L, document, 3, mock(Member.class), "숨길 제목", "숨길 본문", "숨길 요약",
+        LocalDateTime.of(2026, 11, 5, 8, 15, 45));
+    ReflectionTestUtils.setField(revision, "hidden", true);
+    when(wikiRevisionRepository.findCurrentByDocumentId(7L)).thenReturn(Optional.of(revision));
+
+    assertThatThrownBy(() -> wikiService.getDocument(7L))
+        .isInstanceOfSatisfying(BusinessException.class, exception -> {
+          assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+          assertThat(exception.getFieldName()).isEqualTo("docId");
+          assertThat(exception.getInvalidValue()).isEqualTo("7");
+          assertThat(exception.getMessage()).isEqualTo(WIKI_REVISION_HIDDEN.getMessage());
+        });
+  }
+
+  @Test
   void getRevisionsRejectsMissingDocumentWithoutQueryingRevisions() {
     when(wikiDocumentRepository.existsById(7L)).thenReturn(false);
 
