@@ -124,6 +124,13 @@ public enum ErrorCode {
   VOTE_SELECTION_COUNT_INVALID("안건의 선택 가능 개수를 벗어났습니다.", HttpStatus.BAD_REQUEST),
   VOTE_SELECTION_DUPLICATE("중복된 안건 또는 선택지가 있습니다.", HttpStatus.BAD_REQUEST),
   VOTE_RESULT_NOT_AVAILABLE("투표가 종료된 후 결과를 조회할 수 있습니다.", HttpStatus.CONFLICT),
+  // WIKI
+  WIKI_DOCUMENT_NOT_FOUND("존재하지 않는 위키 문서입니다.", HttpStatus.NOT_FOUND),
+  WIKI_REVISION_NOT_FOUND("존재하지 않는 리비전입니다.", HttpStatus.NOT_FOUND),
+  WIKI_REVISION_HIDDEN("숨겨진 리비전입니다.", HttpStatus.FORBIDDEN),
+  WIKI_REVISION_CONFLICT("다른 사용자가 먼저 수정했습니다. 최신 버전을 확인해주세요.", HttpStatus.CONFLICT),
+  WIKI_SEARCH_TYPE_NOT_FOUND("존재하지 않는 검색 타입입니다.", HttpStatus.BAD_REQUEST),
+  WIKI_SORT_TYPE_NOT_FOUND("존재하지 않는 정렬 타입입니다.", HttpStatus.BAD_REQUEST),
   ;
 
   private final String message;
