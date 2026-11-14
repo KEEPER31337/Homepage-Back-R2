@@ -1,14 +1,20 @@
 package com.keeper.homepage.domain.wiki.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.application.WikiService;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
+import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -86,5 +92,34 @@ class WikiControllerTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isSameAs(expected);
     verify(wikiService).getRevision(7L, 2);
+  }
+
+  @Test
+  void createDocumentReturnsCreatedWithLocationOfNewDocument() {
+    Member member = mock(Member.class);
+    WikiDocumentCreateRequest request = new WikiDocumentCreateRequest("보안 스터디 운영 규정", "본문 v1", "최초 작성");
+    WikiDocumentIdResponse expected = new WikiDocumentIdResponse(7L, 1);
+    when(wikiService.create(member, request)).thenReturn(expected);
+
+    ResponseEntity<WikiDocumentIdResponse> response = wikiController.createDocument(member, request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(response.getHeaders().getLocation()).isEqualTo(URI.create("/wiki/docs/7"));
+    assertThat(response.getBody()).isSameAs(expected);
+    verify(wikiService).create(member, request);
+  }
+
+  @Test
+  void updateDocumentReturnsNextRevision() {
+    Member member = mock(Member.class);
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정", "본문 v4", "오타 수정", 3);
+    WikiDocumentIdResponse expected = new WikiDocumentIdResponse(7L, 4);
+    when(wikiService.update(member, 7L, request)).thenReturn(expected);
+
+    ResponseEntity<WikiDocumentIdResponse> response = wikiController.updateDocument(member, 7L, request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isSameAs(expected);
+    verify(wikiService).update(member, 7L, request);
   }
 }

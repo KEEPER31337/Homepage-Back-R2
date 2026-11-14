@@ -1,12 +1,17 @@
 package com.keeper.homepage.domain.wiki.application;
 
+import static com.keeper.homepage.global.error.ErrorCode.WIKI_REVISION_CONFLICT;
 import static com.keeper.homepage.global.error.ErrorCode.WIKI_REVISION_HIDDEN;
 import static com.keeper.homepage.global.error.ErrorCode.WIKI_REVISION_NOT_FOUND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -15,6 +20,9 @@ import static org.mockito.Mockito.when;
 import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.dao.WikiDocumentRepository;
 import com.keeper.homepage.domain.wiki.dao.WikiRevisionRepository;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
+import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
@@ -33,9 +41,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -285,6 +295,132 @@ class WikiServiceTest {
               .isEqualTo(WIKI_REVISION_HIDDEN.getMessage())
               .isNotEqualTo(WIKI_REVISION_NOT_FOUND.getMessage());
         });
+  }
+
+  @Test
+  void createSavesDocumentBeforeFirstRevisionWithSameTimestamp() {
+    Member member = mock(Member.class);
+    WikiDocumentCreateRequest request = new WikiDocumentCreateRequest("보안 스터디 운영 규정", "본문 v1", "최초 작성");
+    when(wikiDocumentRepository.save(any(WikiDocument.class))).thenAnswer(invocation -> {
+      WikiDocument document = invocation.getArgument(0);
+      ReflectionTestUtils.setField(document, "id", 7L);
+      return document;
+    });
+    LocalDateTime before = LocalDateTime.now();
+
+    WikiDocumentIdResponse response = wikiService.create(member, request);
+
+    LocalDateTime after = LocalDateTime.now();
+    assertThat(response).isEqualTo(new WikiDocumentIdResponse(7L, 1));
+    ArgumentCaptor<WikiDocument> documentCaptor = ArgumentCaptor.forClass(WikiDocument.class);
+    ArgumentCaptor<WikiRevision> revisionCaptor = ArgumentCaptor.forClass(WikiRevision.class);
+    InOrder inOrder = inOrder(wikiDocumentRepository, wikiRevisionRepository);
+    inOrder.verify(wikiDocumentRepository).save(documentCaptor.capture());
+    inOrder.verify(wikiRevisionRepository).save(revisionCaptor.capture());
+    verifyNoMoreInteractions(wikiDocumentRepository, wikiRevisionRepository);
+    WikiDocument document = documentCaptor.getValue();
+    assertThat(document.getId()).isEqualTo(7L);
+    assertThat(document.getCurrentRevisionNo()).isEqualTo(1);
+    assertThat(document.getCreatedAt())
+        .isBetween(before, after)
+        .isEqualTo(document.getUpdatedAt());
+    WikiRevision revision = revisionCaptor.getValue();
+    assertThat(revision.getRevisionNo()).isEqualTo(1);
+    assertThat(revision.getDocument()).isSameAs(document);
+    assertThat(revision.getAuthor()).isSameAs(member);
+    assertThat(revision.getTitle()).isEqualTo("보안 스터디 운영 규정");
+    assertThat(revision.getContent()).isEqualTo("본문 v1");
+    assertThat(revision.getEditSummary()).isEqualTo("최초 작성");
+    assertThat(revision.getCreatedAt()).isEqualTo(document.getCreatedAt());
+    assertThat(revision.isHidden()).isFalse();
+  }
+
+  @Test
+  void updateAdvancesRevisionBeforeSavingNextRevision() {
+    Member member = mock(Member.class);
+    WikiDocument documentReference = document(7L, 3, LocalDateTime.of(2026, 11, 1, 10, 0, 0),
+        LocalDateTime.of(2026, 11, 7, 21, 30, 12));
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
+    when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(1);
+    when(wikiDocumentRepository.getReferenceById(7L)).thenReturn(documentReference);
+    LocalDateTime before = LocalDateTime.now();
+
+    WikiDocumentIdResponse response = wikiService.update(member, 7L, request);
+
+    LocalDateTime after = LocalDateTime.now();
+    assertThat(response).isEqualTo(new WikiDocumentIdResponse(7L, 4));
+    ArgumentCaptor<LocalDateTime> nowCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+    ArgumentCaptor<WikiRevision> revisionCaptor = ArgumentCaptor.forClass(WikiRevision.class);
+    InOrder inOrder = inOrder(wikiDocumentRepository, wikiRevisionRepository);
+    inOrder.verify(wikiDocumentRepository).existsById(7L);
+    inOrder.verify(wikiDocumentRepository).advanceRevision(eq(7L), eq(3), eq(4), nowCaptor.capture());
+    inOrder.verify(wikiRevisionRepository).saveAndFlush(revisionCaptor.capture());
+    LocalDateTime now = nowCaptor.getValue();
+    assertThat(now).isBetween(before, after);
+    WikiRevision revision = revisionCaptor.getValue();
+    assertThat(revision.getRevisionNo()).isEqualTo(4);
+    assertThat(revision.getDocument()).isSameAs(documentReference);
+    assertThat(revision.getAuthor()).isSameAs(member);
+    assertThat(revision.getTitle()).isEqualTo("보안 스터디 운영 규정 v4");
+    assertThat(revision.getContent()).isEqualTo("본문 v4");
+    assertThat(revision.getEditSummary()).isEqualTo("오타 수정");
+    assertThat(revision.getCreatedAt()).isEqualTo(now);
+    assertThat(revision.isHidden()).isFalse();
+  }
+
+  @Test
+  void updateRejectsStaleBaseRevisionWithoutSavingRevision() {
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
+    when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(0);
+
+    assertThatThrownBy(() -> wikiService.update(mock(Member.class), 7L, request))
+        .isInstanceOfSatisfying(BusinessException.class, exception -> {
+          assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+          assertThat(exception.getFieldName()).isEqualTo("baseRevisionNo");
+          assertThat(exception.getInvalidValue()).isEqualTo("3");
+          assertThat(exception.getMessage()).isEqualTo(WIKI_REVISION_CONFLICT.getMessage());
+        });
+
+    verify(wikiRevisionRepository, never()).saveAndFlush(any());
+    verifyNoMoreInteractions(wikiRevisionRepository);
+  }
+
+  @Test
+  void updateConvertsUniqueViolationOnRevisionInsertToConflict() {
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
+    when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(1);
+    when(wikiDocumentRepository.getReferenceById(7L)).thenReturn(document(7L, 4,
+        LocalDateTime.of(2026, 11, 1, 10, 0, 0), LocalDateTime.of(2026, 11, 7, 21, 30, 12)));
+    when(wikiRevisionRepository.saveAndFlush(any(WikiRevision.class)))
+        .thenThrow(new DataIntegrityViolationException(
+            "Duplicate entry '7-4' for key 'wiki_revision.uq_wiki_revision_document_no'"));
+
+    assertThatThrownBy(() -> wikiService.update(mock(Member.class), 7L, request))
+        .isInstanceOfSatisfying(BusinessException.class, exception -> {
+          assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+          assertThat(exception.getFieldName()).isEqualTo("baseRevisionNo");
+          assertThat(exception.getInvalidValue()).isEqualTo("3");
+          assertThat(exception.getMessage()).isEqualTo(WIKI_REVISION_CONFLICT.getMessage());
+        });
+  }
+
+  @Test
+  void updateRejectsMissingDocumentWithoutAdvancingRevision() {
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
+    when(wikiDocumentRepository.existsById(7L)).thenReturn(false);
+
+    assertThatThrownBy(() -> wikiService.update(mock(Member.class), 7L, request))
+        .isInstanceOfSatisfying(BusinessException.class, exception -> {
+          assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+          assertThat(exception.getFieldName()).isEqualTo("docId");
+          assertThat(exception.getInvalidValue()).isEqualTo("7");
+        });
+
+    verify(wikiDocumentRepository, never()).advanceRevision(anyLong(), anyInt(), anyInt(), any());
+    verifyNoInteractions(wikiRevisionRepository);
   }
 
   @FunctionalInterface
