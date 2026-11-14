@@ -1,0 +1,27 @@
+package com.keeper.homepage.domain.wiki.dto.request;
+
+import static com.keeper.homepage.domain.wiki.entity.WikiRevision.MAX_EDIT_SUMMARY_LENGTH;
+import static com.keeper.homepage.domain.wiki.entity.WikiRevision.MAX_TITLE_LENGTH;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+public record WikiDocumentCreateRequest(
+    @NotBlank(message = "문서 제목을 입력해주세요.")
+    @Size(max = MAX_TITLE_LENGTH, message = "문서 제목은 {max}자 이하로 입력해주세요.")
+    String title,
+
+    @NotNull(message = "문서 내용을 입력해주세요.")
+    @Size(max = WIKI_CONTENT_LENGTH, message = "문서 내용은 {max}자 이하로 입력해주세요.")
+    String content,
+
+    @Size(max = MAX_EDIT_SUMMARY_LENGTH, message = "편집 요약은 {max}자 이하로 입력해주세요.")
+    String editSummary
+) {
+
+  /**
+   * 애플리케이션 검증 상한. 컬럼(MEDIUMTEXT)은 utf8mb4 기준 이보다 훨씬 크다.
+   */
+  public static final int WIKI_CONTENT_LENGTH = 200_000;
+}

@@ -1,13 +1,20 @@
 package com.keeper.homepage.domain.wiki.api;
 
+import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.application.WikiService;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
+import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
+import com.keeper.homepage.global.config.security.annotation.LoginMember;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,6 +23,9 @@ import org.springframework.security.access.annotation.Secured;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,5 +72,24 @@ public class WikiController {
       @PathVariable int revisionNo
   ) {
     return ResponseEntity.ok(wikiService.getRevision(docId, revisionNo));
+  }
+
+  @PostMapping
+  public ResponseEntity<WikiDocumentIdResponse> createDocument(
+      @LoginMember Member member,
+      @Valid @RequestBody WikiDocumentCreateRequest request
+  ) {
+    WikiDocumentIdResponse response = wikiService.create(member, request);
+    return ResponseEntity.created(URI.create("/wiki/docs/" + response.docId()))
+        .body(response);
+  }
+
+  @PutMapping("/{docId}")
+  public ResponseEntity<WikiDocumentIdResponse> updateDocument(
+      @LoginMember Member member,
+      @PathVariable long docId,
+      @Valid @RequestBody WikiDocumentUpdateRequest request
+  ) {
+    return ResponseEntity.ok(wikiService.update(member, docId, request));
   }
 }
