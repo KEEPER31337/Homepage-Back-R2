@@ -1,0 +1,87 @@
+package com.keeper.homepage.domain.wiki.dao;
+
+import com.keeper.homepage.domain.member.entity.Member;
+import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
+import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
+import com.keeper.homepage.domain.wiki.entity.WikiRevision;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface WikiRevisionRepository extends JpaRepository<WikiRevision, Long> {
+
+  /**
+   * 문서 목록: 각 문서의 현재 리비전만 고른다. content는 SELECT에 넣지 않는다. 정렬은 Pageable의 Sort로 주입한다(WikiSortType).
+   */
+  String CURRENT_SUMMARY_SELECT = """
+      SELECT new com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse(
+          d.id, r.revisionNo, r.title, a.id, a.profile.realName.realName, t.path, d.createdAt, d.updatedAt)
+      FROM WikiRevision r
+      JOIN r.document d
+      JOIN r.author a
+      LEFT JOIN a.profile.thumbnail t
+      WHERE r.revisionNo = d.currentRevisionNo
+      """;
+  String CURRENT_SUMMARY_COUNT = """
+      SELECT COUNT(r) FROM WikiRevision r JOIN r.document d JOIN r.author a
+      WHERE r.revisionNo = d.currentRevisionNo
+      """;
+  String TITLE_LIKE = " AND LOWER(r.title) LIKE LOWER(CONCAT('%', :search, '%'))";
+  String CONTENT_LIKE = " AND LOWER(r.content) LIKE LOWER(CONCAT('%', :search, '%'))";
+  String TITLE_OR_CONTENT_LIKE = " AND (LOWER(r.title) LIKE LOWER(CONCAT('%', :search, '%'))"
+      + " OR LOWER(r.content) LIKE LOWER(CONCAT('%', :search, '%')))";
+
+  @Query(value = CURRENT_SUMMARY_SELECT, countQuery = CURRENT_SUMMARY_COUNT)
+  Page<WikiDocumentSummaryResponse> findAllCurrent(Pageable pageable);
+
+  @Query(value = CURRENT_SUMMARY_SELECT + TITLE_LIKE, countQuery = CURRENT_SUMMARY_COUNT + TITLE_LIKE)
+  Page<WikiDocumentSummaryResponse> findAllCurrentByTitle(@Param("search") String search, Pageable pageable);
+
+  @Query(value = CURRENT_SUMMARY_SELECT + CONTENT_LIKE, countQuery = CURRENT_SUMMARY_COUNT + CONTENT_LIKE)
+  Page<WikiDocumentSummaryResponse> findAllCurrentByContent(@Param("search") String search, Pageable pageable);
+
+  @Query(value = CURRENT_SUMMARY_SELECT + TITLE_OR_CONTENT_LIKE,
+      countQuery = CURRENT_SUMMARY_COUNT + TITLE_OR_CONTENT_LIKE)
+  Page<WikiDocumentSummaryResponse> findAllCurrentByTitleOrContent(@Param("search") String search,
+      Pageable pageable);
+
+  @Query("""
+      SELECT r FROM WikiRevision r JOIN FETCH r.document d JOIN FETCH r.author a
+      WHERE d.id = :documentId AND r.revisionNo = d.currentRevisionNo
+      """)
+  Optional<WikiRevision> findCurrentByDocumentId(@Param("documentId") long documentId);
+
+  @Query("""
+      SELECT r FROM WikiRevision r JOIN FETCH r.document d JOIN FETCH r.author a
+      WHERE d.id = :documentId AND r.revisionNo = :revisionNo
+      """)
+  Optional<WikiRevision> findByDocumentIdAndRevisionNo(@Param("documentId") long documentId,
+      @Param("revisionNo") int revisionNo);
+
+  @Query(value = """
+      SELECT new com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse(
+          r.revisionNo, r.title, r.editSummary, a.id, a.profile.realName.realName, t.path, r.createdAt, r.hidden)
+      FROM WikiRevision r
+      JOIN r.author a
+      LEFT JOIN a.profile.thumbnail t
+      WHERE r.document.id = :documentId
+      ORDER BY r.revisionNo DESC
+      """,
+      countQuery = "SELECT COUNT(r) FROM WikiRevision r WHERE r.document.id = :documentId")
+  Page<WikiRevisionSummaryResponse> findAllByDocumentId(@Param("documentId") long documentId, Pageable pageable);
+
+  @Modifying
+  @Query("""
+      UPDATE WikiRevision r
+      SET r.author = :virtualMember
+      WHERE r.author = :member
+      """)
+  void updateVirtualMember(
+      @Param("member") Member member,
+      @Param("virtualMember") Member virtualMember
+  );
+}
