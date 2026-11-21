@@ -1,6 +1,7 @@
 package com.keeper.homepage.domain.wiki.dao;
 
 import com.keeper.homepage.domain.member.entity.Member;
+import com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
 import com.keeper.homepage.domain.wiki.entity.WikiRevision;
@@ -54,6 +55,29 @@ public interface WikiRevisionRepository extends JpaRepository<WikiRevision, Long
       WHERE d.id = :documentId AND r.revisionNo = d.currentRevisionNo
       """)
   Optional<WikiRevision> findCurrentByDocumentId(@Param("documentId") long documentId);
+
+  /**
+   * 이전/다음 문서: id 기준으로 가장 가까운 문서 중 현재 리비전이 숨김이 아닌 것만 고른다. content는 SELECT에 넣지 않는다.
+   */
+  @Query("""
+      SELECT new com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse(d.id, r.title)
+      FROM WikiRevision r
+      JOIN r.document d
+      WHERE d.id < :documentId AND r.revisionNo = d.currentRevisionNo AND r.hidden = false
+      ORDER BY d.id DESC
+      LIMIT 1
+      """)
+  Optional<WikiAdjacentDocumentResponse> findPreviousVisibleDocument(@Param("documentId") long documentId);
+
+  @Query("""
+      SELECT new com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse(d.id, r.title)
+      FROM WikiRevision r
+      JOIN r.document d
+      WHERE d.id > :documentId AND r.revisionNo = d.currentRevisionNo AND r.hidden = false
+      ORDER BY d.id ASC
+      LIMIT 1
+      """)
+  Optional<WikiAdjacentDocumentResponse> findNextVisibleDocument(@Param("documentId") long documentId);
 
   @Query("""
       SELECT r FROM WikiRevision r JOIN FETCH r.document d JOIN FETCH r.author a

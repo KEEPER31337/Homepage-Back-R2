@@ -13,6 +13,7 @@ import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
 import com.keeper.homepage.domain.wiki.dto.request.WikiSearchType;
 import com.keeper.homepage.domain.wiki.dto.request.WikiSortType;
+import com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
@@ -60,7 +61,10 @@ public class WikiService {
       throw new BusinessException(docId, "docId", WIKI_REVISION_HIDDEN);
     }
 
-    return WikiDocumentResponse.from(revision);
+    WikiAdjacentDocumentResponse previousDoc = wikiRevisionRepository.findPreviousVisibleDocument(docId)
+        .orElse(null);
+    WikiAdjacentDocumentResponse nextDoc = wikiRevisionRepository.findNextVisibleDocument(docId).orElse(null);
+    return WikiDocumentResponse.of(revision, previousDoc, nextDoc);
   }
 
   public Page<WikiRevisionSummaryResponse> getRevisions(long docId, PageRequest pageable) {

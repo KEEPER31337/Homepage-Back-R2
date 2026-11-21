@@ -22,6 +22,7 @@ import com.keeper.homepage.domain.wiki.dao.WikiDocumentRepository;
 import com.keeper.homepage.domain.wiki.dao.WikiRevisionRepository;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
+import com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
@@ -226,6 +227,71 @@ class WikiServiceTest {
           assertThat(exception.getInvalidValue()).isEqualTo("7");
           assertThat(exception.getMessage()).isEqualTo(WIKI_REVISION_HIDDEN.getMessage());
         });
+
+    verify(wikiRevisionRepository).findCurrentByDocumentId(7L);
+    verifyNoMoreInteractions(wikiRevisionRepository);
+  }
+
+  @Test
+  void getDocumentIncludesPreviousAndNextDocuments() {
+    when(wikiRevisionRepository.findCurrentByDocumentId(7L)).thenReturn(Optional.of(currentRevision(7L)));
+    when(wikiRevisionRepository.findPreviousVisibleDocument(7L))
+        .thenReturn(Optional.of(new WikiAdjacentDocumentResponse(6L, "세미나 운영 규정")));
+    when(wikiRevisionRepository.findNextVisibleDocument(7L))
+        .thenReturn(Optional.of(new WikiAdjacentDocumentResponse(8L, "동아리 회칙")));
+
+    WikiDocumentResponse response = wikiService.getDocument(7L);
+
+    assertThat(response.previousDoc()).isEqualTo(new WikiAdjacentDocumentResponse(6L, "세미나 운영 규정"));
+    assertThat(response.nextDoc()).isEqualTo(new WikiAdjacentDocumentResponse(8L, "동아리 회칙"));
+  }
+
+  @Test
+  void getDocumentOfFirstDocumentHasNoPreviousDocument() {
+    when(wikiRevisionRepository.findCurrentByDocumentId(1L)).thenReturn(Optional.of(currentRevision(1L)));
+    when(wikiRevisionRepository.findPreviousVisibleDocument(1L)).thenReturn(Optional.empty());
+    when(wikiRevisionRepository.findNextVisibleDocument(1L))
+        .thenReturn(Optional.of(new WikiAdjacentDocumentResponse(2L, "동아리 회칙")));
+
+    WikiDocumentResponse response = wikiService.getDocument(1L);
+
+    assertThat(response.previousDoc()).isNull();
+    assertThat(response.nextDoc()).isEqualTo(new WikiAdjacentDocumentResponse(2L, "동아리 회칙"));
+  }
+
+  @Test
+  void getDocumentOfLastDocumentHasNoNextDocument() {
+    when(wikiRevisionRepository.findCurrentByDocumentId(9L)).thenReturn(Optional.of(currentRevision(9L)));
+    when(wikiRevisionRepository.findPreviousVisibleDocument(9L))
+        .thenReturn(Optional.of(new WikiAdjacentDocumentResponse(8L, "동아리 회칙")));
+    when(wikiRevisionRepository.findNextVisibleDocument(9L)).thenReturn(Optional.empty());
+
+    WikiDocumentResponse response = wikiService.getDocument(9L);
+
+    assertThat(response.previousDoc()).isEqualTo(new WikiAdjacentDocumentResponse(8L, "동아리 회칙"));
+    assertThat(response.nextDoc()).isNull();
+  }
+
+  /**
+   * 숨김 건너뛰기 자체는 JPQL(r.hidden = false)이 한다. 여기서는 Service가 id ± 1을 직접 찾지 않고 visible 쿼리 결과를 그대로 쓰는지만 본다.
+   */
+  @Test
+  void getDocumentUsesNearestVisibleDocumentsSkippingHiddenNeighbours() {
+    when(wikiRevisionRepository.findCurrentByDocumentId(7L)).thenReturn(Optional.of(currentRevision(7L)));
+    when(wikiRevisionRepository.findPreviousVisibleDocument(7L))
+        .thenReturn(Optional.of(new WikiAdjacentDocumentResponse(5L, "세미나 운영 규정")));
+    when(wikiRevisionRepository.findNextVisibleDocument(7L))
+        .thenReturn(Optional.of(new WikiAdjacentDocumentResponse(10L, "동아리 회칙")));
+
+    WikiDocumentResponse response = wikiService.getDocument(7L);
+
+    assertThat(response.previousDoc()).isEqualTo(new WikiAdjacentDocumentResponse(5L, "세미나 운영 규정"));
+    assertThat(response.nextDoc()).isEqualTo(new WikiAdjacentDocumentResponse(10L, "동아리 회칙"));
+    verify(wikiRevisionRepository).findCurrentByDocumentId(7L);
+    verify(wikiRevisionRepository).findPreviousVisibleDocument(7L);
+    verify(wikiRevisionRepository).findNextVisibleDocument(7L);
+    verifyNoMoreInteractions(wikiRevisionRepository);
+    verifyNoInteractions(wikiDocumentRepository);
   }
 
   @Test
@@ -469,6 +535,13 @@ class WikiServiceTest {
         .build();
     ReflectionTestUtils.setField(document, "id", id);
     return document;
+  }
+
+  private static WikiRevision currentRevision(long docId) {
+    WikiDocument document = document(docId, 3, LocalDateTime.of(2026, 11, 1, 10, 0, 0),
+        LocalDateTime.of(2026, 11, 7, 21, 30, 12));
+    return revision(100L, document, 3, mock(Member.class), "보안 스터디 운영 규정", "본문 v3", "오타 수정",
+        LocalDateTime.of(2026, 11, 5, 8, 15, 45));
   }
 
   private static WikiRevision revision(long id, WikiDocument document, int revisionNo, Member author,

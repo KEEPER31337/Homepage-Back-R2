@@ -18,10 +18,13 @@ public record WikiDocumentResponse(
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     LocalDateTime createdAt,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    LocalDateTime updatedAt
+    LocalDateTime updatedAt,
+    WikiAdjacentDocumentResponse previousDoc,
+    WikiAdjacentDocumentResponse nextDoc
 ) {
 
-  public static WikiDocumentResponse from(WikiRevision revision) {
+  public static WikiDocumentResponse of(WikiRevision revision, WikiAdjacentDocumentResponse previousDoc,
+      WikiAdjacentDocumentResponse nextDoc) {
     WikiDocument document = revision.getDocument();
     Member lastEditor = revision.getAuthor();
     return new WikiDocumentResponse(
@@ -34,7 +37,9 @@ public record WikiDocumentResponse(
         lastEditor.getRealName(),
         lastEditor.getThumbnailPath(),
         document.getCreatedAt(),
-        document.getUpdatedAt()
+        document.getUpdatedAt(),
+        previousDoc,
+        nextDoc
     );
   }
 }
