@@ -86,6 +86,7 @@ public class WikiService {
 
   @Transactional
   public WikiDocumentIdResponse create(Member member, WikiDocumentCreateRequest request) {
+    WikiLineDiff lineDiff = WikiLineDiff.between("", request.content());
     LocalDateTime now = LocalDateTime.now();
     WikiDocument document = wikiDocumentRepository.save(WikiDocument.builder()
         .currentRevisionNo(FIRST_REVISION_NO)
@@ -100,6 +101,8 @@ public class WikiService {
         .content(request.content())
         .editSummary(request.editSummary())
         .createdAt(now)
+        .addedLineCount(lineDiff.addedLineCount())
+        .removedLineCount(lineDiff.removedLineCount())
         .build());
 
     return new WikiDocumentIdResponse(document.getId(), FIRST_REVISION_NO);
@@ -114,7 +117,12 @@ public class WikiService {
 
     int baseRevisionNo = request.baseRevisionNo();
     int nextRevisionNo = baseRevisionNo + 1;
-    
+
+    // 줄 diff는 CAS(문서 행 잠금) 전에 계산한다. 기준 리비전이 없으면 CAS도 실패할 요청이므로 같은 409로 응답한다.
+    String baseContent = wikiRevisionRepository.findContentByDocumentIdAndRevisionNo(docId, baseRevisionNo)
+        .orElseThrow(() -> new BusinessException(baseRevisionNo, "baseRevisionNo", WIKI_REVISION_CONFLICT));
+    WikiLineDiff lineDiff = WikiLineDiff.between(baseContent, request.content());
+
     LocalDateTime now = LocalDateTime.now();
     
     int updatedCount = wikiDocumentRepository.advanceRevision(docId, baseRevisionNo, nextRevisionNo, now);
@@ -130,6 +138,8 @@ public class WikiService {
         .content(request.content())
         .editSummary(request.editSummary())
         .createdAt(now)
+        .addedLineCount(lineDiff.addedLineCount())
+        .removedLineCount(lineDiff.removedLineCount())
         .build();
     
     try {

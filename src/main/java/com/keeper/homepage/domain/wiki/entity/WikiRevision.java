@@ -76,9 +76,19 @@ public class WikiRevision {
   @Column(name = "hidden", nullable = false)
   private Boolean hidden;
 
+  /**
+   * 직전 리비전(1번은 빈 문서) 대비 추가/삭제 줄 수. 저장 시점에 계산하며 0..999(999는 "999 이상"). WikiLineDiff 참고.
+   */
+  @Column(name = "added_line_count", nullable = false, columnDefinition = "INT")
+  private Integer addedLineCount;
+
+  @Column(name = "removed_line_count", nullable = false, columnDefinition = "INT")
+  private Integer removedLineCount;
+
   @Builder
   private WikiRevision(WikiDocument document, Integer revisionNo, Member author, String title,
-      String content, String editSummary, LocalDateTime createdAt) {
+      String content, String editSummary, LocalDateTime createdAt, Integer addedLineCount,
+      Integer removedLineCount) {
     this.document = document;
     this.revisionNo = revisionNo;
     this.author = author;
@@ -87,6 +97,8 @@ public class WikiRevision {
     this.editSummary = editSummary;
     this.createdAt = createdAt;
     this.hidden = false;
+    this.addedLineCount = addedLineCount;
+    this.removedLineCount = removedLineCount;
   }
 
   public boolean isHidden() {

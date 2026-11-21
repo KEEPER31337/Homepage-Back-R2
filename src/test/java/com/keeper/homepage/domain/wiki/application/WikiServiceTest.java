@@ -312,11 +312,12 @@ class WikiServiceTest {
   void getRevisionsMasksTitleAndEditSummaryOfHiddenRevisionsOnly() {
     LocalDateTime hiddenCreatedAt = LocalDateTime.of(2026, 11, 3, 14, 20, 5);
     WikiRevisionSummaryResponse latest = new WikiRevisionSummaryResponse(3, "제목 v3", "내용 보강",
-        12L, "홍길동", "/keeper_files/thumbnail/12.png", LocalDateTime.of(2026, 11, 7, 21, 30, 12), false);
+        12L, "홍길동", "/keeper_files/thumbnail/12.png", LocalDateTime.of(2026, 11, 7, 21, 30, 12), false,
+        4, 1);
     WikiRevisionSummaryResponse hidden = new WikiRevisionSummaryResponse(2, "숨길 제목", "숨길 요약",
-        13L, "김철수", "/keeper_files/thumbnail/13.png", hiddenCreatedAt, true);
+        13L, "김철수", "/keeper_files/thumbnail/13.png", hiddenCreatedAt, true, 12, 3);
     WikiRevisionSummaryResponse first = new WikiRevisionSummaryResponse(1, "제목 v1", "최초 작성",
-        12L, "홍길동", null, LocalDateTime.of(2026, 11, 1, 10, 0, 0), false);
+        12L, "홍길동", null, LocalDateTime.of(2026, 11, 1, 10, 0, 0), false, 20, 0);
     PageRequest pageable = PageRequest.of(1, 3);
     when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
     when(wikiRevisionRepository.findAllByDocumentId(7L, pageable))
@@ -336,6 +337,8 @@ class WikiServiceTest {
     assertThat(masked.writerName()).isEqualTo("김철수");
     assertThat(masked.writerThumbnailPath()).isEqualTo("/keeper_files/thumbnail/13.png");
     assertThat(masked.createdAt()).isEqualTo(hiddenCreatedAt);
+    assertThat(masked.addedLineCount()).isEqualTo(12);
+    assertThat(masked.removedLineCount()).isEqualTo(3);
     assertThat(result.getTotalElements()).isEqualTo(9);
     assertThat(result.getNumber()).isEqualTo(1);
     assertThat(result.getSize()).isEqualTo(3);
@@ -417,6 +420,22 @@ class WikiServiceTest {
     assertThat(revision.getEditSummary()).isEqualTo("최초 작성");
     assertThat(revision.getCreatedAt()).isEqualTo(document.getCreatedAt());
     assertThat(revision.isHidden()).isFalse();
+    assertThat(revision.getAddedLineCount()).isEqualTo(1);
+    assertThat(revision.getRemovedLineCount()).isZero();
+  }
+
+  @Test
+  void createStoresLineCountOfContentAsAddedLinesAgainstEmptyDocument() {
+    WikiDocumentCreateRequest request = new WikiDocumentCreateRequest("보안 스터디 운영 규정",
+        "# 운영 규정\r\n\r\n1. 매주 모인다.\r\n2. 발표는 돌아가며 한다.\r\n", "최초 작성");
+    when(wikiDocumentRepository.save(any(WikiDocument.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+    wikiService.create(mock(Member.class), request);
+
+    ArgumentCaptor<WikiRevision> revisionCaptor = ArgumentCaptor.forClass(WikiRevision.class);
+    verify(wikiRevisionRepository).save(revisionCaptor.capture());
+    assertThat(revisionCaptor.getValue().getAddedLineCount()).isEqualTo(4);
+    assertThat(revisionCaptor.getValue().getRemovedLineCount()).isZero();
   }
 
   @Test
@@ -426,6 +445,7 @@ class WikiServiceTest {
         LocalDateTime.of(2026, 11, 7, 21, 30, 12));
     WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
     when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiRevisionRepository.findContentByDocumentIdAndRevisionNo(7L, 3)).thenReturn(Optional.of("본문 v3"));
     when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(1);
     when(wikiDocumentRepository.getReferenceById(7L)).thenReturn(documentReference);
     LocalDateTime before = LocalDateTime.now();
@@ -438,6 +458,7 @@ class WikiServiceTest {
     ArgumentCaptor<WikiRevision> revisionCaptor = ArgumentCaptor.forClass(WikiRevision.class);
     InOrder inOrder = inOrder(wikiDocumentRepository, wikiRevisionRepository);
     inOrder.verify(wikiDocumentRepository).existsById(7L);
+    inOrder.verify(wikiRevisionRepository).findContentByDocumentIdAndRevisionNo(7L, 3);
     inOrder.verify(wikiDocumentRepository).advanceRevision(eq(7L), eq(3), eq(4), nowCaptor.capture());
     inOrder.verify(wikiRevisionRepository).saveAndFlush(revisionCaptor.capture());
     LocalDateTime now = nowCaptor.getValue();
@@ -451,12 +472,51 @@ class WikiServiceTest {
     assertThat(revision.getEditSummary()).isEqualTo("오타 수정");
     assertThat(revision.getCreatedAt()).isEqualTo(now);
     assertThat(revision.isHidden()).isFalse();
+    assertThat(revision.getAddedLineCount()).isEqualTo(1);
+    assertThat(revision.getRemovedLineCount()).isEqualTo(1);
+  }
+
+  @Test
+  void updateStoresLineDiffAgainstBaseRevisionContent() {
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정",
+        "# 운영 규정\n1. 매주 화요일에 모인다.\n2. 발표는 돌아가며 한다.\n3. 회비는 없다.", "규정 보강", 3);
+    when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiRevisionRepository.findContentByDocumentIdAndRevisionNo(7L, 3))
+        .thenReturn(Optional.of("# 운영 규정\n1. 매주 모인다.\n2. 발표는 돌아가며 한다.\n"));
+    when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(1);
+
+    wikiService.update(mock(Member.class), 7L, request);
+
+    ArgumentCaptor<WikiRevision> revisionCaptor = ArgumentCaptor.forClass(WikiRevision.class);
+    verify(wikiRevisionRepository).saveAndFlush(revisionCaptor.capture());
+    assertThat(revisionCaptor.getValue().getAddedLineCount()).isEqualTo(2);
+    assertThat(revisionCaptor.getValue().getRemovedLineCount()).isEqualTo(1);
+  }
+
+  @Test
+  void updateRejectsMissingBaseRevisionAsConflictWithoutAdvancingRevision() {
+    WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 99);
+    when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiRevisionRepository.findContentByDocumentIdAndRevisionNo(7L, 99)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> wikiService.update(mock(Member.class), 7L, request))
+        .isInstanceOfSatisfying(BusinessException.class, exception -> {
+          assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+          assertThat(exception.getFieldName()).isEqualTo("baseRevisionNo");
+          assertThat(exception.getInvalidValue()).isEqualTo("99");
+          assertThat(exception.getMessage()).isEqualTo(WIKI_REVISION_CONFLICT.getMessage());
+        });
+
+    verify(wikiDocumentRepository, never()).advanceRevision(anyLong(), anyInt(), anyInt(), any());
+    verify(wikiRevisionRepository).findContentByDocumentIdAndRevisionNo(7L, 99);
+    verifyNoMoreInteractions(wikiRevisionRepository);
   }
 
   @Test
   void updateRejectsStaleBaseRevisionWithoutSavingRevision() {
     WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
     when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiRevisionRepository.findContentByDocumentIdAndRevisionNo(7L, 3)).thenReturn(Optional.of("본문 v3"));
     when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(0);
 
     assertThatThrownBy(() -> wikiService.update(mock(Member.class), 7L, request))
@@ -468,6 +528,7 @@ class WikiServiceTest {
         });
 
     verify(wikiRevisionRepository, never()).saveAndFlush(any());
+    verify(wikiRevisionRepository).findContentByDocumentIdAndRevisionNo(7L, 3);
     verifyNoMoreInteractions(wikiRevisionRepository);
   }
 
@@ -475,6 +536,7 @@ class WikiServiceTest {
   void updateConvertsUniqueViolationOnRevisionInsertToConflict() {
     WikiDocumentUpdateRequest request = new WikiDocumentUpdateRequest("보안 스터디 운영 규정 v4", "본문 v4", "오타 수정", 3);
     when(wikiDocumentRepository.existsById(7L)).thenReturn(true);
+    when(wikiRevisionRepository.findContentByDocumentIdAndRevisionNo(7L, 3)).thenReturn(Optional.of("본문 v3"));
     when(wikiDocumentRepository.advanceRevision(eq(7L), eq(3), eq(4), any(LocalDateTime.class))).thenReturn(1);
     when(wikiDocumentRepository.getReferenceById(7L)).thenReturn(document(7L, 4,
         LocalDateTime.of(2026, 11, 1, 10, 0, 0), LocalDateTime.of(2026, 11, 7, 21, 30, 12)));

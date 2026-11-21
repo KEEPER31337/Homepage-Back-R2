@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 
 /**
  * WikiRevisionRepository의 JPQL 생성자 프로젝션이 canonical 생성자를 직접 호출한다. 컴포넌트 순서 변경 금지.
+ *
+ * <p>addedLineCount/removedLineCount: 직전 리비전 대비 추가/삭제 줄 수, 0..999(999는 "999 이상"). 본문이 아닌 개수라 숨김
+ * 리비전에서도 가리지 않는다.
  */
 public record WikiRevisionSummaryResponse(
     Integer revisionNo,
@@ -15,7 +18,9 @@ public record WikiRevisionSummaryResponse(
     String writerThumbnailPath,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     LocalDateTime createdAt,
-    Boolean hidden
+    Boolean hidden,
+    Integer addedLineCount,
+    Integer removedLineCount
 ) {
 
   public WikiRevisionSummaryResponse maskIfHidden() {
@@ -30,7 +35,9 @@ public record WikiRevisionSummaryResponse(
         writerName,
         writerThumbnailPath,
         createdAt,
-        hidden
+        hidden,
+        addedLineCount,
+        removedLineCount
     );
   }
 }

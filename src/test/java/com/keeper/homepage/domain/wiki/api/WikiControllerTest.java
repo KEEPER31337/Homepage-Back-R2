@@ -73,7 +73,7 @@ class WikiControllerTest {
   void getRevisionsPassesPageRequestToService() {
     Page<WikiRevisionSummaryResponse> expected = new PageImpl<>(List.of(
         new WikiRevisionSummaryResponse(3, "보안 스터디 운영 규정", "오타 수정", 12L, "홍길동",
-            "/keeper_files/thumbnail/12.png", LocalDateTime.of(2026, 11, 7, 21, 30, 12), false)));
+            "/keeper_files/thumbnail/12.png", LocalDateTime.of(2026, 11, 7, 21, 30, 12), false, 12, 3)));
     when(wikiService.getRevisions(7L, PageRequest.of(1, 5))).thenReturn(expected);
 
     ResponseEntity<Page<WikiRevisionSummaryResponse>> response = wikiController.getRevisions(7L, 1, 5);

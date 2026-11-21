@@ -86,9 +86,20 @@ public interface WikiRevisionRepository extends JpaRepository<WikiRevision, Long
   Optional<WikiRevision> findByDocumentIdAndRevisionNo(@Param("documentId") long documentId,
       @Param("revisionNo") int revisionNo);
 
+  /**
+   * 수정 시 줄 diff의 기준 본문. 엔티티 대신 content 컬럼만 읽는다.
+   */
+  @Query("""
+      SELECT r.content FROM WikiRevision r
+      WHERE r.document.id = :documentId AND r.revisionNo = :revisionNo
+      """)
+  Optional<String> findContentByDocumentIdAndRevisionNo(@Param("documentId") long documentId,
+      @Param("revisionNo") int revisionNo);
+
   @Query(value = """
       SELECT new com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse(
-          r.revisionNo, r.title, r.editSummary, a.id, a.profile.realName.realName, t.path, r.createdAt, r.hidden)
+          r.revisionNo, r.title, r.editSummary, a.id, a.profile.realName.realName, t.path, r.createdAt, r.hidden,
+          r.addedLineCount, r.removedLineCount)
       FROM WikiRevision r
       JOIN r.author a
       LEFT JOIN a.profile.thumbnail t

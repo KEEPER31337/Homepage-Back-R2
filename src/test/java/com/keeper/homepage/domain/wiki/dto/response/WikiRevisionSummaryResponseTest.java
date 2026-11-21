@@ -30,7 +30,9 @@ class WikiRevisionSummaryResponseTest {
         "홍길동",
         "/keeper_files/thumbnail/12.png",
         CREATED_AT,
-        true
+        true,
+        12,
+        3
     ));
   }
 
@@ -65,6 +67,13 @@ class WikiRevisionSummaryResponseTest {
         .contains("\"hidden\":false");
   }
 
+  @Test
+  void serializeLineCountsAfterHidden() throws Exception {
+    String json = objectMapper.writeValueAsString(revisionSummary(true).maskIfHidden());
+
+    assertThat(json).contains("\"hidden\":true,\"addedLineCount\":12,\"removedLineCount\":3");
+  }
+
   private static WikiRevisionSummaryResponse revisionSummary(Boolean hidden) {
     return new WikiRevisionSummaryResponse(
         2,
@@ -74,7 +83,9 @@ class WikiRevisionSummaryResponseTest {
         "홍길동",
         "/keeper_files/thumbnail/12.png",
         CREATED_AT,
-        hidden
+        hidden,
+        12,
+        3
     );
   }
 }
