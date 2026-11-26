@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.application.WikiService;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentTagsUpdateRequest;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
 import com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
@@ -15,6 +16,7 @@ import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
+import com.keeper.homepage.domain.wiki.dto.response.WikiTagResponse;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -123,5 +125,19 @@ class WikiControllerTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody()).isSameAs(expected);
     verify(wikiService).update(member, 7L, request);
+  }
+
+  @Test
+  void replaceDocumentTagsReturnsSavedTags() {
+    WikiDocumentTagsUpdateRequest request = new WikiDocumentTagsUpdateRequest(List.of(1251L, 1637L, 1015L));
+    List<WikiTagResponse> expected = List.of(new WikiTagResponse(1015L, "보안"), new WikiTagResponse(1251L, "스터디"),
+        new WikiTagResponse(1637L, "운영"));
+    when(wikiService.replaceTags(7L, request)).thenReturn(expected);
+
+    ResponseEntity<List<WikiTagResponse>> response = wikiController.replaceDocumentTags(7L, request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isSameAs(expected);
+    verify(wikiService).replaceTags(7L, request);
   }
 }

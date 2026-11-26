@@ -136,6 +136,20 @@ class MemberDeleteServiceTest {
   }
 
   @Test
+  void deleteChangesWikiTagCreatorsToVirtualMemberBeforeDeletingMember() {
+    Member member = mock(Member.class);
+    Member virtualMember = mock(Member.class);
+    when(memberRepository.findById(VIRTUAL_MEMBER_ID)).thenReturn(Optional.of(virtualMember));
+
+    memberDeleteService.delete(member);
+
+    InOrder order = inOrder(memberRepository, wikiTagRepository);
+    order.verify(memberRepository).findById(VIRTUAL_MEMBER_ID);
+    order.verify(wikiTagRepository).updateVirtualMember(member, virtualMember);
+    order.verify(memberRepository).delete(member);
+  }
+
+  @Test
   void deleteRemovesEachTempPostThroughPostDeleteServiceBeforeDeletingMember() {
     Member member = mock(Member.class);
     Member virtualMember = mock(Member.class);
