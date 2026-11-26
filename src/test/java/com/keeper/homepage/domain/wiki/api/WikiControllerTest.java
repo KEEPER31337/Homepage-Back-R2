@@ -58,7 +58,7 @@ class WikiControllerTest {
   void getDocumentReturnsDocument() {
     WikiDocumentResponse expected = new WikiDocumentResponse(7L, 3, "보안 스터디 운영 규정", "본문 v3", "오타 수정",
         12L, "홍길동", "/keeper_files/thumbnail/12.png", LocalDateTime.of(2026, 11, 1, 10, 0, 0),
-        LocalDateTime.of(2026, 11, 7, 21, 30, 12), new WikiAdjacentDocumentResponse(6L, "세미나 운영 규정"),
+        LocalDateTime.of(2026, 11, 7, 21, 30, 12), List.of(), new WikiAdjacentDocumentResponse(6L, "세미나 운영 규정"),
         new WikiAdjacentDocumentResponse(8L, "동아리 회칙"));
     when(wikiService.getDocument(7L)).thenReturn(expected);
 

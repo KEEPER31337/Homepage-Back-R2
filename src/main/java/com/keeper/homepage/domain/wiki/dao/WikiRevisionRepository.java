@@ -35,6 +35,12 @@ public interface WikiRevisionRepository extends JpaRepository<WikiRevision, Long
   String CONTENT_LIKE = " AND LOWER(r.content) LIKE LOWER(CONCAT('%', :search, '%'))";
   String TITLE_OR_CONTENT_LIKE = " AND (LOWER(r.title) LIKE LOWER(CONCAT('%', :search, '%'))"
       + " OR LOWER(r.content) LIKE LOWER(CONCAT('%', :search, '%')))";
+  /**
+   * FROM 절을 건드리지 않고 WHERE 조건 하나로 붙도록 JOIN 대신 EXISTS를 쓴다.
+   */
+  String TAG_FILTER = """
+       AND EXISTS (SELECT 1 FROM WikiDocumentTag dt WHERE dt.document = d AND dt.tag.id = :tagId)
+      """;
 
   @Query(value = CURRENT_SUMMARY_SELECT, countQuery = CURRENT_SUMMARY_COUNT)
   Page<WikiDocumentSummaryResponse> findAllCurrent(Pageable pageable);
@@ -49,6 +55,9 @@ public interface WikiRevisionRepository extends JpaRepository<WikiRevision, Long
       countQuery = CURRENT_SUMMARY_COUNT + TITLE_OR_CONTENT_LIKE)
   Page<WikiDocumentSummaryResponse> findAllCurrentByTitleOrContent(@Param("search") String search,
       Pageable pageable);
+
+  @Query(value = CURRENT_SUMMARY_SELECT + TAG_FILTER, countQuery = CURRENT_SUMMARY_COUNT + TAG_FILTER)
+  Page<WikiDocumentSummaryResponse> findAllCurrentByTagId(@Param("tagId") long tagId, Pageable pageable);
 
   @Query("""
       SELECT r FROM WikiRevision r JOIN FETCH r.document d JOIN FETCH r.author a

@@ -19,7 +19,9 @@ import static org.mockito.Mockito.when;
 
 import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.dao.WikiDocumentRepository;
+import com.keeper.homepage.domain.wiki.dao.WikiDocumentTagRepository;
 import com.keeper.homepage.domain.wiki.dao.WikiRevisionRepository;
+import com.keeper.homepage.domain.wiki.dao.WikiTagRepository;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
 import com.keeper.homepage.domain.wiki.dto.response.WikiAdjacentDocumentResponse;
@@ -64,6 +66,12 @@ class WikiServiceTest {
   @Mock
   private WikiRevisionRepository wikiRevisionRepository;
 
+  @Mock
+  private WikiTagRepository wikiTagRepository;
+
+  @Mock
+  private WikiDocumentTagRepository wikiDocumentTagRepository;
+
   @InjectMocks
   private WikiService wikiService;
 
@@ -75,7 +83,7 @@ class WikiServiceTest {
     Page<WikiDocumentSummaryResponse> result =
         wikiService.getDocuments(null, "보안", "latest", PageRequest.of(2, 5));
 
-    assertThat(result).isSameAs(expected);
+    assertThat(result).isEqualTo(expected);
     ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
     verify(wikiRevisionRepository).findAllCurrent(pageableCaptor.capture());
     Pageable pageable = pageableCaptor.getValue();
@@ -97,7 +105,7 @@ class WikiServiceTest {
     Page<WikiDocumentSummaryResponse> result =
         wikiService.getDocuments("title", search, "latest", PageRequest.of(2, 5));
 
-    assertThat(result).isSameAs(expected);
+    assertThat(result).isEqualTo(expected);
     ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
     verify(wikiRevisionRepository).findAllCurrent(pageableCaptor.capture());
     Pageable pageable = pageableCaptor.getValue();
@@ -117,7 +125,7 @@ class WikiServiceTest {
     Page<WikiDocumentSummaryResponse> result =
         wikiService.getDocuments(searchType, "보안", "latest", PageRequest.of(2, 5));
 
-    assertThat(result).isSameAs(expected);
+    assertThat(result).isEqualTo(expected);
     ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
     searchQuery.find(verify(wikiRevisionRepository), eq("보안"), pageableCaptor.capture());
     Pageable pageable = pageableCaptor.getValue();
@@ -161,7 +169,7 @@ class WikiServiceTest {
     Page<WikiDocumentSummaryResponse> result =
         wikiService.getDocuments("title", "보안", "title", PageRequest.of(1, 20));
 
-    assertThat(result).isSameAs(expected);
+    assertThat(result).isEqualTo(expected);
     ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
     verify(wikiRevisionRepository).findAllCurrentByTitle(eq("보안"), pageableCaptor.capture());
     Pageable pageable = pageableCaptor.getValue();

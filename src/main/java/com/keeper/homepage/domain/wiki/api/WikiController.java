@@ -3,18 +3,21 @@ package com.keeper.homepage.domain.wiki.api;
 import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.application.WikiService;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentCreateRequest;
+import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentTagsUpdateRequest;
 import com.keeper.homepage.domain.wiki.dto.request.WikiDocumentUpdateRequest;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentIdResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiDocumentSummaryResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionResponse;
 import com.keeper.homepage.domain.wiki.dto.response.WikiRevisionSummaryResponse;
+import com.keeper.homepage.domain.wiki.dto.response.WikiTagResponse;
 import com.keeper.homepage.global.config.security.annotation.LoginMember;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.net.URI;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -91,5 +94,13 @@ public class WikiController {
       @Valid @RequestBody WikiDocumentUpdateRequest request
   ) {
     return ResponseEntity.ok(wikiService.update(member, docId, request));
+  }
+
+  @PutMapping("/{docId}/tags")
+  public ResponseEntity<List<WikiTagResponse>> replaceDocumentTags(
+      @PathVariable long docId,
+      @Valid @RequestBody WikiDocumentTagsUpdateRequest request
+  ) {
+    return ResponseEntity.ok(wikiService.replaceTags(docId, request));
   }
 }

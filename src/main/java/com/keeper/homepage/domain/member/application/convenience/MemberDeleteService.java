@@ -22,6 +22,7 @@ import com.keeper.homepage.domain.study.dao.StudyRepository;
 import com.keeper.homepage.domain.vote.dao.VoteParticipationRepository;
 import com.keeper.homepage.domain.vote.dao.VoteRepository;
 import com.keeper.homepage.domain.wiki.dao.WikiRevisionRepository;
+import com.keeper.homepage.domain.wiki.dao.WikiTagRepository;
 import com.keeper.homepage.global.error.BusinessException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,7 @@ public class MemberDeleteService {
   private final VoteRepository voteRepository;
   private final VoteParticipationRepository voteParticipationRepository;
   private final WikiRevisionRepository wikiRevisionRepository;
+  private final WikiTagRepository wikiTagRepository;
   private final SessionService sessionService;
 
   public void delete(Member member) {
@@ -66,6 +68,7 @@ public class MemberDeleteService {
     voteRepository.updateVirtualMember(member, virtualMember);
     voteParticipationRepository.updateVirtualMember(member, virtualMember);
     wikiRevisionRepository.updateVirtualMember(member, virtualMember);
+    wikiTagRepository.updateVirtualMember(member, virtualMember);
 
     friendRepository.deleteAllByFollowee(member);
     friendRepository.deleteAllByFollower(member);

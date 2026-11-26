@@ -29,6 +29,7 @@ import org.hibernate.annotations.DynamicUpdate;
 public class WikiDocument {
 
   public static final int FIRST_REVISION_NO = 1;
+  public static final int MAX_TAGS_PER_DOCUMENT = 10;
 
   @Id
   @GeneratedValue(strategy = IDENTITY)

@@ -131,6 +131,8 @@ public enum ErrorCode {
   WIKI_REVISION_CONFLICT("다른 사용자가 먼저 수정했습니다. 최신 버전을 확인해주세요.", HttpStatus.CONFLICT),
   WIKI_SEARCH_TYPE_NOT_FOUND("존재하지 않는 검색 타입입니다.", HttpStatus.BAD_REQUEST),
   WIKI_SORT_TYPE_NOT_FOUND("존재하지 않는 정렬 타입입니다.", HttpStatus.BAD_REQUEST),
+  WIKI_TAG_NOT_FOUND("존재하지 않는 태그입니다.", HttpStatus.NOT_FOUND),
+  WIKI_TAG_NAME_DUPLICATE("이미 존재하는 태그 이름입니다.", HttpStatus.CONFLICT),
   ;
 
   private final String message;

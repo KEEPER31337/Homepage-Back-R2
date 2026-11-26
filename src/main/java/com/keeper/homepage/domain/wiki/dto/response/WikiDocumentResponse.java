@@ -5,6 +5,7 @@ import com.keeper.homepage.domain.member.entity.Member;
 import com.keeper.homepage.domain.wiki.entity.WikiDocument;
 import com.keeper.homepage.domain.wiki.entity.WikiRevision;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record WikiDocumentResponse(
     Long docId,
@@ -19,12 +20,13 @@ public record WikiDocumentResponse(
     LocalDateTime createdAt,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     LocalDateTime updatedAt,
+    List<WikiTagResponse> tags,
     WikiAdjacentDocumentResponse previousDoc,
     WikiAdjacentDocumentResponse nextDoc
 ) {
 
-  public static WikiDocumentResponse of(WikiRevision revision, WikiAdjacentDocumentResponse previousDoc,
-      WikiAdjacentDocumentResponse nextDoc) {
+  public static WikiDocumentResponse of(WikiRevision revision, List<WikiTagResponse> tags,
+      WikiAdjacentDocumentResponse previousDoc, WikiAdjacentDocumentResponse nextDoc) {
     WikiDocument document = revision.getDocument();
     Member lastEditor = revision.getAuthor();
     return new WikiDocumentResponse(
@@ -38,6 +40,7 @@ public record WikiDocumentResponse(
         lastEditor.getThumbnailPath(),
         document.getCreatedAt(),
         document.getUpdatedAt(),
+        tags,
         previousDoc,
         nextDoc
     );

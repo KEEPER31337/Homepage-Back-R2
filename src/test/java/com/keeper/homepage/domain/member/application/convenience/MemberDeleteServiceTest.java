@@ -28,6 +28,7 @@ import com.keeper.homepage.domain.study.dao.StudyRepository;
 import com.keeper.homepage.domain.vote.dao.VoteParticipationRepository;
 import com.keeper.homepage.domain.vote.dao.VoteRepository;
 import com.keeper.homepage.domain.wiki.dao.WikiRevisionRepository;
+import com.keeper.homepage.domain.wiki.dao.WikiTagRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -93,6 +94,9 @@ class MemberDeleteServiceTest {
 
   @Mock
   private WikiRevisionRepository wikiRevisionRepository;
+
+  @Mock
+  private WikiTagRepository wikiTagRepository;
 
   @Mock
   private SessionService sessionService;
