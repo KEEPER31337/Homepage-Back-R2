@@ -110,6 +110,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.apache.tika:tika-core:3.3.3")
     implementation("org.apache.tika:tika-parsers-standard-package:3.3.3")
+    implementation("io.github.java-diff-utils:java-diff-utils:4.18")
 
     asciidoctorExt("org.springframework.restdocs:spring-restdocs-asciidoctor")
 

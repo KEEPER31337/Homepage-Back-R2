@@ -27,6 +27,8 @@ import com.keeper.homepage.domain.seminar.dao.SeminarRepository;
 import com.keeper.homepage.domain.study.dao.StudyRepository;
 import com.keeper.homepage.domain.vote.dao.VoteParticipationRepository;
 import com.keeper.homepage.domain.vote.dao.VoteRepository;
+import com.keeper.homepage.domain.wiki.dao.WikiRevisionRepository;
+import com.keeper.homepage.domain.wiki.dao.WikiTagRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -91,6 +93,12 @@ class MemberDeleteServiceTest {
   private VoteParticipationRepository voteParticipationRepository;
 
   @Mock
+  private WikiRevisionRepository wikiRevisionRepository;
+
+  @Mock
+  private WikiTagRepository wikiTagRepository;
+
+  @Mock
   private SessionService sessionService;
 
   @InjectMocks
@@ -111,6 +119,34 @@ class MemberDeleteServiceTest {
     order.verify(voteParticipationRepository).updateVirtualMember(member, virtualMember);
     order.verify(memberRepository).delete(member);
     verify(sessionService).deleteAllSessions(123L);
+  }
+
+  @Test
+  void deleteChangesWikiRevisionAuthorsToVirtualMemberBeforeDeletingMember() {
+    Member member = mock(Member.class);
+    Member virtualMember = mock(Member.class);
+    when(memberRepository.findById(VIRTUAL_MEMBER_ID)).thenReturn(Optional.of(virtualMember));
+
+    memberDeleteService.delete(member);
+
+    InOrder order = inOrder(memberRepository, wikiRevisionRepository);
+    order.verify(memberRepository).findById(VIRTUAL_MEMBER_ID);
+    order.verify(wikiRevisionRepository).updateVirtualMember(member, virtualMember);
+    order.verify(memberRepository).delete(member);
+  }
+
+  @Test
+  void deleteChangesWikiTagCreatorsToVirtualMemberBeforeDeletingMember() {
+    Member member = mock(Member.class);
+    Member virtualMember = mock(Member.class);
+    when(memberRepository.findById(VIRTUAL_MEMBER_ID)).thenReturn(Optional.of(virtualMember));
+
+    memberDeleteService.delete(member);
+
+    InOrder order = inOrder(memberRepository, wikiTagRepository);
+    order.verify(memberRepository).findById(VIRTUAL_MEMBER_ID);
+    order.verify(wikiTagRepository).updateVirtualMember(member, virtualMember);
+    order.verify(memberRepository).delete(member);
   }
 
   @Test
